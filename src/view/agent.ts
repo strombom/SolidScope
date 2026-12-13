@@ -2,6 +2,7 @@ import type { Action } from '../mcp';
 import { groupPath, Metadata } from '../model';
 import { bounds, diameter, edgeLength, pointMeasure, vector } from '../measure';
 import type { Viewport } from './viewport';
+import type { Inspector } from './inspect';
 import type { Tree } from './tree';
 import { get } from './ui';
 
@@ -11,7 +12,13 @@ function at<T>(values: T[], index?: number) {
   return values[index];
 }
 
-export function interact(view: Viewport, tree: Tree, meta: Metadata, action: Action) {
+export function interact(
+  view: Viewport,
+  tree: Tree,
+  inspector: Inspector,
+  meta: Metadata,
+  action: Action,
+) {
   const find = (name?: string) => {
     const part = view.parts.find((p) => p.body.name === name);
     if (!part) throw new Error('Unknown body. Call model to see available names.');
@@ -27,9 +34,7 @@ export function interact(view: Viewport, tree: Tree, meta: Metadata, action: Act
     camera: get<HTMLSelectElement>('views').value,
     style: get('wire').getAttribute('aria-pressed') === 'true' ? 'wireframe' : 'shaded',
     visibleBounds: view.visible.length ? extent() : null,
-    measurement: get('reading').hidden
-      ? null
-      : { value: get('value').textContent, quality: get('quality').textContent },
+    measurement: inspector.measurement,
     bodies: view.parts.map((p) => ({
       name: p.body.name,
       path: groupPath(p.body.name, meta),
@@ -52,13 +57,11 @@ export function interact(view: Viewport, tree: Tree, meta: Metadata, action: Act
         offset,
         next: end < Math.max(vertices.length, edges.length, faces.length) ? end : null,
         vertices: vertices.slice(offset, end).map((v, i) => ({ index: i + offset, pointMm: v.point })),
-        edges: edges
-          .slice(offset, end)
-          .map((e, i) => ({
-            index: i + offset,
-            curve: { ...e.curve },
-            length: edgeLength(e, part.body.positions),
-          })),
+        edges: edges.slice(offset, end).map((e, i) => ({
+          index: i + offset,
+          curve: { ...e.curve },
+          length: edgeLength(e, part.body.positions),
+        })),
         roundFaces: faces.slice(offset, end).flatMap((f, i) => {
           const reading = diameter(undefined, f.surface);
           return reading ? [{ index: i + offset, type: f.surface.type, diameter: reading }] : [];

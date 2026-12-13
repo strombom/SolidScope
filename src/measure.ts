@@ -3,16 +3,30 @@ import type { Body, Edge, Point } from './model';
 
 export type Mode = 'Distance' | 'Edge' | 'Diameter' | 'Angle' | 'Bounds';
 export type Pick = { point: Vector3; exact: boolean };
-export type Reading = { value: string; exact: boolean };
+export type Reading = {
+  value: string;
+  exact: boolean;
+  axisDistances?: { x: string; y: string; z: string };
+};
 export const vector = (point: Point) => new Vector3(...point);
 export const format = (n: number) =>
   n !== 0 && Math.abs(n) < 0.0001 ? n.toExponential(3) : Number(n.toFixed(4)).toString();
 export const length = (n: number) => format(n) + ' mm';
 
+// Ignore roundoff between nominally aligned CAD points and ray intersections.
+export const axisTolerance = 1e-9;
+
 export function pointMeasure(picks: Pick[]): Reading {
   const [a, b, c] = picks.map((p) => p.point);
   const exact = picks.every((p) => p.exact);
-  if (!c) return { value: length(a.distanceTo(b)), exact };
+  if (!c) {
+    const component = (delta: number) => length(Math.abs(delta) < axisTolerance ? 0 : Math.abs(delta));
+    return {
+      value: length(a.distanceTo(b)),
+      exact,
+      axisDistances: { x: component(b.x - a.x), y: component(b.y - a.y), z: component(b.z - a.z) },
+    };
+  }
   const u = a.clone().sub(b),
     v = c.clone().sub(b);
   if (!u.lengthSq() || !v.lengthSq()) throw new Error('Choose three distinct points.');

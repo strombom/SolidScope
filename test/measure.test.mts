@@ -36,10 +36,26 @@ test('mixed picks lose exactness and angles use the middle point', () => {
   const x = { point: new Vector3(3, 0, 0), exact: true },
     y = { point: new Vector3(0, 4, 0), exact: true };
   const origin = { point: new Vector3(), exact: true };
-  assert.deepEqual(pointMeasure([x, y]), { value: '5 mm', exact: true });
+  assert.deepEqual(pointMeasure([x, y]), {
+    value: '5 mm',
+    exact: true,
+    axisDistances: { x: '3 mm', y: '4 mm', z: '0 mm' },
+  });
   assert.deepEqual(pointMeasure([x, origin, y]), { value: '90°', exact: true });
   assert.deepEqual(pointMeasure([x, { ...origin, exact: false }, y]), { value: '90°', exact: false });
   assert.throws(() => pointMeasure([x, x, y]));
+});
+
+test('distance shows absolute world-axis lengths in either pick order', () => {
+  const start = { point: new Vector3(-2, 1, 5), exact: true },
+    end = { point: new Vector3(1, -3, -7), exact: false };
+  const expected = {
+    value: '13 mm',
+    exact: false,
+    axisDistances: { x: '3 mm', y: '4 mm', z: '12 mm' },
+  };
+  assert.deepEqual(pointMeasure([start, end]), expected);
+  assert.deepEqual(pointMeasure([end, start]), expected);
 });
 
 test('bounds distinguish CAD polyhedra from curved meshes', () => {
@@ -71,11 +87,11 @@ test('nested components and copies remain separate', () => {
   assert.deepEqual(groupPath('Bolt [Mount:2]', meta), ['Mount:2']);
 });
 
-test('rejects unknown schemas, unsupported units, empty drawings and relative executables', () => {
+test('rejects unknown schemas, unsupported units, empty drawings and relative executables', async () => {
   const encode = (schema: number, unit: string) =>
     new TextEncoder().encode(JSON.stringify({ schema, unit, bodies: [] }));
   assert.throws(() => decode(encode(2, 'mm')), /schema/);
   assert.throws(() => decode(encode(1, 'in')), /schema/);
   assert.throws(() => decode(encode(1, 'mm')), /No 3D geometry/);
-  assert.throws(() => executable('cli', './some-file'), /absolute/);
+  await assert.rejects(executable('cli', './some-file'), /absolute/);
 });

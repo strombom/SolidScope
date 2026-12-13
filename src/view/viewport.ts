@@ -2,6 +2,8 @@ import * as T from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { get, views } from './ui';
 import { dispose, makePart, Part } from './geometry';
+import { snapFeature } from './snap';
+import { axisColors } from './lines';
 import type { Metadata, Point, Snapshot } from '../model';
 import { length } from '../measure';
 
@@ -95,8 +97,15 @@ export class Viewport {
     this.renderer.setSize(w, h, false);
     this.draw();
   }
+  private get axisColors() {
+    return this.dark ? axisColors : ['#c6354b', '#208248', '#2566c0'];
+  }
   private theme() {
     this.dark = !document.body.matches('.vscode-light,.vscode-high-contrast-light');
+    const colors = this.axisColors;
+    get('distances')
+      .querySelectorAll('b')
+      .forEach((label, i) => (label.style.color = colors[i]));
     this.grid.material.color.set(this.dark ? 0x8396b0 : 0x516582);
     this.grid.material.transparent = true;
     this.grid.material.opacity = this.dark ? 0.145 : 0.16;
@@ -195,14 +204,22 @@ export class Viewport {
     this.draw();
   }
 
-  hit(event: PointerEvent) {
+  private pointerRay(event: PointerEvent) {
     const rect = this.canvas.getBoundingClientRect();
     const xy = new T.Vector2(
       ((event.clientX - rect.left) / rect.width) * 2 - 1,
       1 - ((event.clientY - rect.top) / rect.height) * 2,
     );
     this.ray.setFromCamera(xy, this.camera);
-    const hit = this.ray.intersectObjects(
+    return this.ray;
+  }
+
+  snap(event: PointerEvent) {
+    return snapFeature(this.visible, this.pointerRay(event).ray, this.camera.zoom, event.shiftKey);
+  }
+
+  hit(event: PointerEvent) {
+    const hit = this.pointerRay(event).intersectObjects(
       this.visible.map((p) => p.mesh),
       false,
     )[0];
@@ -231,8 +248,7 @@ export class Viewport {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const rotation = this.camera.quaternion.clone().invert();
-    const colors = this.dark ? ['#fa7979', '#7fd490', '#69a8ff'] : ['#c6354b', '#208248', '#2566c0'];
-    const axes = colors.map((color, i) => ({
+    const axes = this.axisColors.map((color, i) => ({
       color,
       axis: 'XYZ'[i],
       v: new T.Vector3().setComponent(i, 1).applyQuaternion(rotation),

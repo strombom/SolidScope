@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { cp, mkdtemp, readFile, rm, unlink } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
-import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
+import { programPath, temporaryRoot } from '../src/wsl';
 import { extract } from '../src/cli';
 import { decode, groupPath } from '../src/model';
 import { bounds, diameter } from '../src/measure';
@@ -46,12 +46,12 @@ test(
   'a changed nested part updates the world mesh without writing to sources',
   integration,
   async (t) => {
-    const dir = await mkdtemp(join(tmpdir(), 'SolidScope space & links-'));
+    const dir = await mkdtemp(join(await temporaryRoot(cli!), 'SolidScope space & links-'));
     t.after(() => rm(dir, { recursive: true, force: true }));
     await cp('examples', dir, { recursive: true });
     const outer = join(dir, 'Outer.scasm'),
       child = join(dir, 'Housing.sc');
-    execFileSync(cli!, ['run', '-', '--save', outer, '--quiet'], {
+    execFileSync(cli!, ['run', '-', '--save', await programPath(cli!, outer), '--quiet'], {
       cwd: dir,
       input: JSON.stringify({
         commands: [
@@ -66,11 +66,11 @@ test(
     execFileSync(cli!, [
       'run',
       '--in',
-      resolve('examples/Housing.sc'),
+      await programPath(cli!, resolve('examples/Housing.sc')),
       '--param',
       'd1=130',
       '--save',
-      child,
+      await programPath(cli!, child),
       '--quiet',
     ]);
     const files = [outer, join(dir, assembly), child, join(dir, 'Bearing.scprt')];

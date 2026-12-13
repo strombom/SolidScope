@@ -3,23 +3,14 @@ import { bounds, diameter, edgeLength, Mode, Pick, pointMeasure, Reading, vector
 import { get, modes } from './ui';
 import { dispose, nearestEdge, Part } from './geometry';
 import type { Viewport } from './viewport';
+import { boundsLines, distanceLines, gold, line, outline } from './lines';
 
-const gold = 0xffb534;
 function clear(group: T.Group) {
   while (group.children.length) dispose(group.children[0]);
 }
-function line(group: T.Group, points: T.Vector3[], color = gold) {
-  const shape = new T.BufferGeometry().setFromPoints(points);
-  const stroke = new T.Line(
-    shape,
-    new T.LineBasicMaterial({ color, depthTest: false, transparent: true }),
-  );
-  stroke.renderOrder = 10;
-  group.add(stroke);
-}
 function marker(group: T.Group, point: T.Vector3, exact: boolean) {
   for (const [color, size] of [
-    [0x142031, 11],
+    [outline, 11],
     [exact ? 0x43eccc : gold, 8],
   ]) {
     const dot = new T.Points(
@@ -34,7 +25,7 @@ function marker(group: T.Group, point: T.Vector3, exact: boolean) {
 export class Inspector {
   private mode?: Mode;
   private picks: Pick[] = [];
-  private completed = false;
+  private reading?: Reading;
   private down?: [number, number];
   constructor(
     private view: Viewport,
@@ -62,6 +53,7 @@ export class Inspector {
       if (!event.buttons && this.mode && this.mode !== 'Bounds') this.pick(event, false);
     });
     canvas.addEventListener('pointerleave', () => {
+      this.prompt();
       clear(view.hover);
       view.draw();
     });
@@ -71,7 +63,7 @@ export class Inspector {
       const key = event.key.toLowerCase();
       if (key === 'escape')
         this.start(
-          this.picks.length || (this.completed && this.mode !== 'Bounds') ? this.mode : undefined,
+          this.picks.length || (this.reading && this.mode !== 'Bounds') ? this.mode : undefined,
         );
       if (key === 'm') get('measure').click();
       if (key === 'w') get('wire').click();
@@ -80,12 +72,18 @@ export class Inspector {
     });
   }
 
+  get measurement() {
+    if (!this.reading) return null;
+    const { value, axisDistances } = this.reading;
+    return { value, quality: get('quality').textContent, axisDistances };
+  }
+
   reset() {
     this.start(this.mode);
   }
   private start(mode?: Mode) {
     this.mode = mode;
-    this.completed = false;
+    this.reading = undefined;
     this.picks = [];
     clear(this.view.marks);
     clear(this.view.hover);
@@ -97,34 +95,41 @@ export class Inspector {
     this.prompt();
     if (mode === 'Bounds' && this.view.visible.length) {
       const reading = bounds(this.view.visible.map((p) => p.body));
-      this.view.marks.add(new T.Box3Helper(reading.box, gold));
+      boundsLines(this.view.marks, reading.box);
       this.show(reading);
     }
     this.view.draw();
   }
 
   private show(reading: Reading) {
-    this.completed = true;
+    this.reading = reading;
     get('reading').hidden = false;
     get('value').textContent = reading.value;
+    const axes = reading.axisDistances;
+    get('distances').hidden = !axes;
+    if (axes) {
+      get('distanceX').textContent = axes.x;
+      get('distanceY').textContent = axes.y;
+      get('distanceZ').textContent = axes.z;
+    }
     get('quality').textContent = reading.exact ? 'Exact CAD' : '≈ Mesh estimate';
     get('quality').classList.toggle('approx', !reading.exact);
     this.prompt();
   }
 
-  private prompt() {
+  private prompt(feature?: string) {
+    const hint = feature ?? 'Shift + rim for center';
     const messages = {
       Bounds: 'World dimensions of visible bodies',
-      Distance: (this.picks.length ? 'Pick end' : 'Pick start') + ' · Shift + rim for center',
+      Distance: (this.picks.length ? 'Pick end' : 'Pick start') + ' · ' + hint,
       Angle:
-        ['Pick first point', 'Pick angle vertex', 'Pick last point'][this.picks.length] +
-        ' · Shift + rim for center',
+        ['Pick first point', 'Pick angle vertex', 'Pick last point'][this.picks.length] + ' · ' + hint,
       Edge: 'Pick an edge to measure its full length',
       Diameter: 'Pick a circular edge, cylinder or sphere',
     };
     get('prompt').textContent =
-      this.completed && this.mode !== 'Bounds'
-        ? 'Pick again to measure · Esc to clear'
+      this.reading && this.mode !== 'Bounds'
+        ? 'Pick again to measure · ' + (feature ?? 'Esc to clear')
         : this.mode
           ? messages[this.mode]
           : '';
@@ -136,13 +141,13 @@ export class Inspector {
     const { hover, marks, camera } = this.view;
     clear(hover);
     this.view.draw();
-    const hit = this.view.hit(event);
-    if (!hit) return;
-    const { part, point, face } = hit;
-    const { body } = part;
-    if (commit && this.completed) this.start(mode);
     const group = commit ? marks : hover;
     if (mode === 'Edge' || mode === 'Diameter') {
+      const hit = this.view.hit(event);
+      if (!hit) return;
+      const { part, point, face } = hit;
+      const { body } = part;
+      if (commit && this.reading) this.start(mode);
       const edge = nearestEdge(part, point, 10 / camera.zoom, mode === 'Diameter');
       const reading =
         mode === 'Diameter' ? diameter(edge, face.surface) : edge && edgeLength(edge, body.positions);
@@ -165,27 +170,30 @@ export class Inspector {
       return;
     }
 
-    let pick: Pick = { point, exact: false };
-    if (event.shiftKey) {
-      const curve = nearestEdge(part, point, 12 / camera.zoom, true)?.curve;
-      if (curve?.type === 'circle') pick = { point: vector(curve.center), exact: true };
-      else {
-        if (commit) get('prompt').textContent = 'Hold Shift and pick a circular edge.';
-        return;
-      }
-    } else {
-      let limit = 10 / camera.zoom;
-      for (const corner of part.corners) {
-        const distance = point.distanceTo(corner);
-        if (distance < limit) {
-          limit = distance;
-          pick = { point: corner, exact: true };
-        }
-      }
+    const snap = this.view.snap(event);
+    const point = snap?.point ?? (event.shiftKey ? undefined : this.view.hit(event)?.point);
+    if (!point) {
+      if (event.shiftKey) get('prompt').textContent = 'Hold Shift and pick a circular edge.';
+      else this.prompt();
+      return;
+    }
+    if (commit && this.reading) this.start(mode);
+    const pick: Pick = { point, exact: snap?.exact ?? false };
+    if (!commit) {
+      this.prompt(snap?.feature ?? 'Surface');
+      if (snap?.edge)
+        line(
+          hover,
+          snap.edge.path.map((i) => vector(snap.part.body.positions[i])),
+          pick.exact ? 0x43eccc : gold,
+        );
     }
     marker(group, pick.point, pick.exact);
     const last = this.picks.at(-1);
-    if (last && !this.completed) line(group, [last.point, pick.point]);
+    if (last && !this.reading) {
+      if (mode === 'Distance') distanceLines(group, last.point, pick.point);
+      else line(group, [last.point, pick.point]);
+    }
     if (!commit) return;
     this.picks.push(pick);
     this.prompt();

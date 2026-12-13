@@ -22,7 +22,7 @@ const definitions = {
   },
   measure: {
     description:
-      'Measure CAD geometry. Bounds use visible bodies or one named body. For edge length or diameter supply body and edge index (or face for diameter). Distance needs two points, angle three (middle is pivot). A center uses a circular edge index. Returns exactness and units.',
+      'Measure CAD geometry. Bounds use visible bodies or one named body. For edge length or diameter supply body and edge index (or face for diameter). Distance needs two points and returns the total and absolute world X, Y, Z distances. Angle needs three points (middle is pivot). A center uses a circular edge index. Returns exactness and units.',
     schema: z.strictObject({
       kind: z.enum(['bounds', 'edge', 'diameter', 'distance', 'angle']),
       body: body.optional(),

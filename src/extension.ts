@@ -1,3 +1,4 @@
+import { programPath } from './wsl';
 import { registerSharing } from './sharing';
 import * as vscode from 'vscode';
 import { randomBytes } from 'node:crypto';
@@ -14,9 +15,10 @@ function showError(error: unknown) {
   void vscode.window.showErrorMessage('SolidScope — ' + String(error));
 }
 
-function openDesktop(uri: vscode.Uri) {
+async function openDesktop(uri: vscode.Uri) {
   try {
-    const child = spawn(config('app'), [uri.fsPath], {
+    const app = await config('app');
+    const child = spawn(app, [await programPath(app, uri.fsPath)], {
       detached: true,
       stdio: 'ignore',
       windowsHide: false,
@@ -92,7 +94,7 @@ class Preview implements vscode.Disposable {
     };
     post({ type: 'loading', file: basename(this.uri.fsPath) });
     try {
-      const preview = await extract(config('cli'), this.uri.fsPath, signal, (links) => {
+      const preview = await extract(await config('cli'), this.uri.fsPath, signal, (links) => {
         if (!signal.aborted) this.watch(links);
       });
       post({ type: 'model', ...preview });

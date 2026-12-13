@@ -8,7 +8,7 @@ Open a SolidCraft part or assembly in VS Code, isolate a component, and check it
 
 1. Use desktop VS Code 1.95 or newer on Windows, macOS or Linux, with WebGL 2 enabled.
 2. Install [SolidCraft CLI 0.63.0](https://github.com/tangency-labs/solidcraft/releases/tag/v0.63.0). Use the standalone `solidcraft-cli` archive for your platform or a desktop installation that includes it. SolidScope requires the `export-snapshot` command with schema 1. Install the desktop app too if you want **Open in SolidCraft**.
-3. In VS Code, run **Extensions: Install from VSIX…** and select `solidscope-0.2.0.vsix`. Alternatively, run `code --install-extension solidscope-0.2.0.vsix`. To build the package yourself, see [Development](#development).
+3. In VS Code, run **Extensions: Install from VSIX…** and select `solidscope-0.2.1.vsix`. Alternatively, run `code --install-extension solidscope-0.2.1.vsix`. To build the package yourself, see [Development](#development).
 4. Open a design in a trusted local workspace. If another editor handles the extension, use **Reopen Editor With… → SolidScope** or right-click the file in Explorer and choose **Preview with SolidScope**.
 
 SolidScope searches the extension host's PATH and common installation directories. If needed, set the following in VS Code **User** settings. Paths are absolute, without flags or surrounding shell quotes.
@@ -17,6 +17,16 @@ SolidScope searches the extension host's PATH and common installation directorie
 | --- | --- | --- | --- |
 | `solidscope.cliPath` | `C:\Program Files\SolidCraft\solidcraft-cli.exe` | `/Applications/SolidCraft.app/Contents/MacOS/solidcraft-cli` | `/usr/local/bin/solidcraft-cli` |
 | `solidscope.appPath` | `C:\Program Files\SolidCraft\solidcraft.exe` | `/Applications/SolidCraft.app` | `/usr/bin/solidcraft` |
+
+### VS Code in WSL with SolidCraft on Windows
+
+Install SolidScope in the WSL window. Leave both executable settings empty. SolidScope checks for native Linux executables first, then Windows executables on PATH, in `C:\Program Files\SolidCraft` and in the Windows user's `%LOCALAPPDATA%\Programs\SolidCraft` directory. If you have the Windows CLI and desktop app, you can use both from WSL without a second installation.
+
+WSL interoperability and `wslpath` must be available. SolidScope translates model paths in both directions, including linked parts under the current WSL distribution and on mounted Windows drives. For the Windows CLI it uses the Windows user's local temporary folder when available, so rebuilt assemblies can link to temporary copies without adding a network location. Other network shares and WSL distributions are excluded from link traversal.
+
+For a custom installation, set `solidscope.cliPath` and `solidscope.appPath` in the WSL window's settings. Both `C:\Program Files\SolidCraft\solidcraft-cli.exe` and `/mnt/c/Program Files/SolidCraft/solidcraft-cli.exe` work as CLI paths. If upgrading an existing VSIX, run **Developer: Reload Window** to activate the new version.
+
+### Try an example
 
 For a quick check, keep the three [example files](examples) together and open **Pillow block.scasm**. It links **Housing.sc** and **Bearing.scprt**. Choose **Front**, then **Measure → Diameter** and click the innermost rim. The bore measures **Ø 20 mm**. **Bounds** shows approximately **120 × 44 × 71 mm**.
 
@@ -59,13 +69,15 @@ Try this with the example assembly.
 
 | Tool | How to pick | Exact CAD when |
 | --- | --- | --- |
-| Distance | Pick two points | Both picks snap to CAD vertices or circle centers |
+| Distance | Pick two points | Both picks snap to vertices, straight or circular edges, straight-edge midpoints or circle centers |
 | Edge | Click near an edge | The curve is a line or circular arc. Other curves use the sum of mesh segment lengths |
 | Diameter | Click a circular rim, cylindrical wall or spherical face | SolidCraft provides a radius. Unsupported shapes return no diameter |
-| Angle | Pick three points, with the angle vertex second | All three picks snap to CAD vertices or circle centers |
+| Angle | Pick three points, with the angle vertex second | All three picks snap to the same supported feature types as Distance |
 | Bounds | Read the world X, Y and Z spans of all visible bodies | Every visible body has only planar faces and straight edges with CAD corners |
 
-For distance and angle, a green marker indicates a snap and an amber marker indicates a mesh point. Hold **Shift** and click a circular edge to pick its center. In wireframe, picking still uses the frontmost surface. Orbit or isolate a body to reach hidden features.
+**Distance** draws a yellow line between your picks. The connected red (X), green (Y) and blue (Z) lines show how far you travel along each world axis. The path previews as you move the pointer and stays visible after the second click. Orbit to see any segments that overlap. The readout shows the total and absolute axis distances in millimetres, independent of the view and pick order.
+
+For **Distance** and **Angle**, hover near a feature to see its name and snap point. You can pick a circle center directly, even inside an open hole, or hold **Shift** and click the rim. Green markers indicate exact CAD points. Amber markers indicate mesh estimates on surfaces and unsupported curves. Orbit or isolate a body to reach hidden features, even in wireframe.
 
 ## Local processing and links
 

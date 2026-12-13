@@ -3,7 +3,7 @@
   "displayName": "SolidScope",
   "publisher": "strombom",
   "description": "Preview, inspect and measure SolidCraft parts and linked assemblies locally in VS Code.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -124,7 +124,7 @@
           "type": "string",
           "scope": "machine",
           "default": "",
-          "description": "Absolute path to solidcraft-cli. Leave empty to search PATH and standard installation locations."
+          "description": "Absolute path to solidcraft-cli. Leave empty to auto-detect. WSL also checks Windows installations."
         },
         "solidscope.appPath": {
           "type": "string",

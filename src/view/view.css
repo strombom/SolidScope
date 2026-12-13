@@ -270,21 +270,33 @@ aside {
 }
 #reading {
   top: 94px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  justify-content: center;
   padding: 8px 13px;
   pointer-events: none;
+}
+#reading > div {
+  display: flex;
+  align-items: center;
+  gap: 7px 12px;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 strong {
   font-size: 14px;
   font-weight: 600;
 }
-#value {
+#value,
+#distances {
   font-family: var(--vscode-editor-font-family, monospace);
+}
+#value {
   white-space: pre-wrap;
+}
+#reading > #distances {
+  margin-top: 7px;
+  gap: 4px 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+  white-space: nowrap;
 }
 small {
   font-size: 12px;

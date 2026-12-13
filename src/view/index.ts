@@ -22,7 +22,7 @@ function start() {
     if (data?.type === 'agent') {
       try {
         if (!loaded) throw new Error('Preview unavailable or refreshing. Wait for a successful load.');
-        const value = interact(view, tree, loaded.meta, data.action);
+        const value = interact(view, tree, inspector, loaded.meta, data.action);
         const result =
           data.action.tool === 'image' ? value : { file, warnings: loaded.warnings, result: value };
         api.postMessage({ type: 'agentResult', id: data.id, result });

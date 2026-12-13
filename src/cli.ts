@@ -1,13 +1,15 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
-import { tmpdir, homedir } from 'node:os';
+import { homedir } from 'node:os';
 import { join, delimiter, isAbsolute, resolve, dirname } from 'node:path';
+import { configuredPath, inWsl, linkedPath, programPath, temporaryRoot, windowsExecutable } from './wsl';
 import type { Component, Metadata, Preview } from './model';
 
-export function executable(kind: 'cli' | 'app', configured: string): string {
+export async function executable(kind: 'cli' | 'app', configured: string): Promise<string> {
   const desktop = kind === 'app';
   if (configured) {
+    configured = await configuredPath(configured);
     if (!isAbsolute(configured))
       throw new Error('Choose an absolute path for solidscope.' + kind + 'Path.');
     if (process.platform === 'darwin' && configured.endsWith('.app'))
@@ -34,7 +36,8 @@ export function executable(kind: 'cli' | 'app', configured: string): string {
         join(homedir(), 'Applications/SolidCraft.app/Contents/MacOS'),
       );
   }
-  const found = locations.map((d) => join(d, name)).find((p) => existsSync(p));
+  const native = locations.map((d) => join(d, name)).find((p) => existsSync(p));
+  const found = native ?? (inWsl ? await windowsExecutable(base, locations) : undefined);
   if (!found)
     throw new Error('Cannot find ' + name + '. Install SolidCraft or set solidscope.' + kind + 'Path.');
   return found;
@@ -108,7 +111,7 @@ export async function extract(
   signal: AbortSignal,
   watch: (paths: string[]) => void,
 ): Promise<Preview> {
-  const dir = await mkdtemp(join(tmpdir(), 'solidscope-'));
+  const dir = await mkdtemp(join(await temporaryRoot(cli), 'solidscope-'));
   const dependencies = new Set<string>();
   const warnings: string[] = [];
   const resolved = new Map<string, string>();
@@ -119,8 +122,8 @@ export async function extract(
   // 'run -' reads only the extension's inspection script from stdin. The original
   // file is always a design input and all outputs live in this preview's directory.
   async function inspect(file: string, commands: Command[], output?: string) {
-    const args = ['run', '-', '--in', file, '--results'];
-    if (output) args.push('--save', output);
+    const args = ['run', '-', '--in', await programPath(cli, file), '--results'];
+    if (output) args.push('--save', await programPath(cli, output));
     const json = await invoke(cli, args, dir, signal, JSON.stringify({ commands }));
     return JSON.parse(json);
   }
@@ -139,14 +142,8 @@ export async function extract(
     const edits: Command[] = [];
     const changed: number[] = [];
     for (const link of links) {
-      // Windows canonical paths may use the verbatim prefix for a local drive.
-      const linkedFile = link.file?.replace(/^\\\\\?\\(?=[A-Za-z]:\\)/, '');
-      if (
-        !linkedFile ||
-        link.host ||
-        link.found === null ||
-        /^(?:\\\\|\/\/|[a-z]+:\/\/)/i.test(linkedFile)
-      ) {
+      const linkedFile = link.file && (await linkedPath(cli, file, link.file, link.host));
+      if (!linkedFile || link.found === null) {
         warnings.push('Skipped unavailable or network link ' + link.name + '.');
         continue;
       }
@@ -167,7 +164,7 @@ export async function extract(
           command: 'component.relink',
           params: {
             component: link.component,
-            path: prepared,
+            path: await programPath(cli, prepared),
             configuration: link.configuration,
             parameters: link.parameters,
           },
@@ -210,7 +207,12 @@ export async function extract(
       linked: results[0].links.map((l) => l.component),
     };
     const target = join(dir, 'preview.json');
-    await invoke(cli, ['export-snapshot', design, '--out', target], dir, signal);
+    await invoke(
+      cli,
+      ['export-snapshot', await programPath(cli, design), '--out', await programPath(cli, target)],
+      dir,
+      signal,
+    );
     if ((await stat(target)).size > 256 * 1024 * 1024)
       throw new Error('Snapshot exceeds 256 MiB. Open a smaller subassembly.');
     return { bytes: new Uint8Array(await readFile(target, { signal })), meta, warnings };

@@ -57,7 +57,14 @@ export function mount() {
           <div class="modes">${modes.map((m) => button(m, m, m, m)).join('')}<i></i>${button('close', 'Exit measurement (Esc)', 'close')}</div>
           <div id="prompt"></div>
         </div>
-        <div class="note" hidden id="reading" role="status"><strong id="value"></strong><small id="quality"></small></div>
+        <div class="note" hidden id="reading" role="status">
+          <div><strong id="value"></strong><small id="quality"></small></div>
+          <div id="distances" hidden>
+            <span><b>X</b> <span id="distanceX"></span></span>
+            <span><b>Y</b> <span id="distanceY"></span></span>
+            <span><b>Z</b> <span id="distanceZ"></span></span>
+          </div>
+        </div>
         <canvas width="192" height="192" id="axes" aria-hidden="true"></canvas>
         <div id="scale"><span></span><div></div></div>
         <div id="nothing" hidden>All bodies hidden <button id="restore">Show all</button></div>

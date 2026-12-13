@@ -1,0 +1,12 @@
+**
+!dist/extension.js
+!dist/mcp.js
+!dist/mcp-licenses.txt
+!dist/view.js
+!dist/view.css
+!LICENSE
+!THIRD_PARTY_NOTICES.md
+!README.md
+!package.json
+!docs/preview.png
+!examples/*

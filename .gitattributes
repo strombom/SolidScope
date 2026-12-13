@@ -1,0 +1,5 @@
+* text=auto
+*.sc binary
+*.scprt binary
+*.scasm binary
+*.png binary

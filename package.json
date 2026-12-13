@@ -1,0 +1,169 @@
+{
+  "name": "solidscope",
+  "displayName": "SolidScope",
+  "publisher": "strombom",
+  "description": "Preview, inspect and measure SolidCraft parts and linked assemblies locally in VS Code.",
+  "version": "0.2.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/strombom/SolidScope.git"
+  },
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "keywords": [
+    "solidcraft",
+    "cad",
+    "3d",
+    "measurement",
+    "assembly",
+    "mcp"
+  ],
+  "main": "./dist/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "SolidScope runs your local SolidCraft executables to open designs and resolve links."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "solidscope.preview",
+        "displayName": "SolidScope",
+        "selector": [
+          {
+            "filenamePattern": "*.sc"
+          },
+          {
+            "filenamePattern": "*.scprt"
+          },
+          {
+            "filenamePattern": "*.scasm"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
+    "commands": [
+      {
+        "command": "solidscope.open",
+        "title": "Open in SolidCraft",
+        "category": "SolidScope",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "solidscope.refresh",
+        "title": "Refresh Preview",
+        "category": "SolidScope",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "solidscope.preview",
+        "title": "Preview with SolidScope",
+        "category": "SolidScope"
+      },
+      {
+        "command": "solidscope.mcp.start",
+        "title": "Start MCP for This Preview",
+        "category": "SolidScope"
+      },
+      {
+        "command": "solidscope.mcp.stop",
+        "title": "Stop MCP",
+        "category": "SolidScope"
+      },
+      {
+        "command": "solidscope.mcp.copy",
+        "title": "Copy MCP Connection",
+        "category": "SolidScope"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "solidscope.open",
+          "when": "activeCustomEditorId == solidscope.preview",
+          "group": "navigation@2"
+        },
+        {
+          "command": "solidscope.refresh",
+          "when": "activeCustomEditorId == solidscope.preview",
+          "group": "navigation@1"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "solidscope.preview",
+          "when": "resourceExtname =~ /^\\.sc(prt|asm)?$/i",
+          "group": "navigation"
+        },
+        {
+          "command": "solidscope.open",
+          "when": "resourceExtname =~ /^\\.sc(prt|asm)?$/i",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "solidscope.refresh",
+          "when": "activeCustomEditorId == solidscope.preview"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "SolidScope",
+      "properties": {
+        "solidscope.cliPath": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Absolute path to solidcraft-cli. Leave empty to search PATH and standard installation locations."
+        },
+        "solidscope.appPath": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Absolute path to the SolidCraft desktop executable or macOS app bundle."
+        }
+      }
+    },
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "solidscope.mcp",
+        "label": "SolidScope"
+      }
+    ]
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && node build.mjs",
+    "vscode:prepublish": "npm run build",
+    "package": "vsce package --no-dependencies",
+    "test": "tsx --test test/*.test.mts",
+    "test:ui": "npm run build && tsx test/browser.mts"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@types/node": "^22.20.8",
+    "@types/three": "^0.187.0",
+    "@types/vscode": "^1.95.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.0",
+    "prettier": "^3.10.2",
+    "three": "^0.187.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "zod": "^4.6.7"
+  },
+  "overrides": {
+    "minimatch": "^11.0.13"
+  }
+}

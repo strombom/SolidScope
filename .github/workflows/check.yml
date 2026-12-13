@@ -1,0 +1,52 @@
+name: SolidScope
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            archive: linux-x86_64.tar.gz
+            sha256: c4e82654b3daebd7582a21390eb3b99dabf0190133ff210037d19600fdd8bb19
+          - os: macos-15
+            archive: macos-aarch64.zip
+            sha256: 191e03544b96ff9bdd127057c7ad8fa6e1fe395c4f76c395fe4f392fe9fa5356
+          - os: windows-latest
+            archive: windows-x64.zip
+            sha256: 0ecad9565a2a3657ffd69e42bbd298e16d33ccc1e83e64a04c0f049279d99f3e
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install verified SolidCraft CLI for integration tests
+        working-directory: ${{ runner.temp }}
+        shell: bash
+        run: |
+          archive=solidcraft-cli-0.63.0-${{ matrix.archive }}
+          curl -fLsS --retry 3 "https://github.com/tangency-labs/solidcraft/releases/download/v0.63.0/$archive" -o "$archive"
+          node -e "const h=require('node:crypto').createHash('sha256');h.update(require('node:fs').readFileSync(process.argv[1]));if(h.digest('hex')!=='${{ matrix.sha256 }}')process.exit(1)" "$archive"
+          mkdir cli
+          if [[ $archive == *.zip ]]; then unzip -q "$archive" -d cli; else tar xzf "$archive" -C cli; fi
+          cli=$(find cli -type f \( -name solidcraft-cli -o -iname solidcraft-cli.exe \) -print | sed -n '1p')
+          test -f "$cli"
+          chmod +x "$cli"
+          node -e "console.log('SOLIDCRAFT_CLI='+require('node:path').resolve(process.argv[1]))" "$cli" >> "$GITHUB_ENV"
+      - run: npm test
+      - run: npm run package
+      - name: Exercise the webview in Chromium
+        if: runner.os == 'Linux'
+        run: |
+          npx playwright-core install --with-deps chromium --only-shell
+          npm run test:ui
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: solidscope
+          path: '*.vsix'

@@ -1,6 +1,7 @@
 {
   "name": "solidscope",
   "displayName": "SolidScope",
+  "icon": "icon.png",
   "publisher": "strombom",
   "description": "Preview, inspect and measure SolidCraft parts and linked assemblies locally in VS Code.",
   "version": "0.2.1",

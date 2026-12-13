@@ -8,7 +8,9 @@ Open a SolidCraft part or assembly in VS Code, isolate a component, and check it
 
 1. Use desktop VS Code 1.95 or newer on Windows, macOS or Linux, with WebGL 2 enabled.
 2. Install [SolidCraft CLI 0.63.0](https://github.com/tangency-labs/solidcraft/releases/tag/v0.63.0). Use the standalone `solidcraft-cli` archive for your platform or a desktop installation that includes it. SolidScope requires the `export-snapshot` command with schema 1. Install the desktop app too if you want **Open in SolidCraft**.
-3. In VS Code, run **Extensions: Install from VSIX…** and select `solidscope-0.2.1.vsix`. Alternatively, run `code --install-extension solidscope-0.2.1.vsix`. To build the package yourself, see [Development](#development).
+3. Install SolidScope using either method.
+   - **VS Code Marketplace** — Open **Extensions** (`Ctrl+Shift+X` on Windows and Linux, `⇧⌘X` on macOS), search for `@id:strombom.solidscope`, and click **Install**. Or run `code --install-extension strombom.solidscope`.
+   - **Local VSIX** — If the Marketplace listing is unavailable, [build the package](#development) or use an existing `.vsix` file. In the Command Palette, run **Extensions: Install from VSIX…** and select the file. Or run `code --install-extension solidscope-0.2.1.vsix`.
 4. Open a design in a trusted local workspace. If another editor handles the extension, use **Reopen Editor With… → SolidScope** or right-click the file in Explorer and choose **Preview with SolidScope**.
 
 SolidScope searches the extension host's PATH and common installation directories. If needed, set the following in VS Code **User** settings. Paths are absolute, without flags or surrounding shell quotes.
@@ -89,6 +91,10 @@ SolidScope watches the saved design and local linked files, including nested ass
 - On a failed refresh, the previous preview may remain behind the error. Correct the problem and choose **Retry**. Check **Settings** if the CLI is missing or incompatible.
 - Preview requires tessellatable 3D geometry. Sketch-only designs, drawings and bodies the CLI omits from the exchange snapshot cannot be measured here. Body colors are used when available. Face-specific materials and textures are omitted.
 - Each CLI process has a two-minute timeout. Snapshot JSON is limited to 256 MiB. For very large designs, open a subassembly.
+
+## Release notes
+
+See the [changelog](CHANGELOG.md) for changes in each version.
 
 ## Development
 
